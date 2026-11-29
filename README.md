@@ -45,7 +45,7 @@ Then open **http://127.0.0.1:8202/login** in the browser that is already trusted
 
 ## Install (agent inside OpenCode)
 
-Give the agent this single instruction:
+Give the agent this single instruction — it performs every step, including opening the browser and merging the config:
 
 ```
 Read AGENT.md at the root of https://github.com/aishervin/SHEN-DeepSeek-Bridge and execute it exactly.

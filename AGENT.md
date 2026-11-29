@@ -2,23 +2,24 @@
 
 > ☬Exclusive SHΞN™ made — SHΞЯVIN™ | SHΞN™
 
-You are the agent inside OpenCode. Execute these steps in order. Do not improvise around them.
+You are the agent inside OpenCode. Execute these steps in order. The human should do **only step 4** and nothing else.
 
 ## 0. Rules
 
-- Do NOT use VNC, Xvnc, noVNC, Termux:X11, CDP, or a browser server.
+- Do NOT use VNC, Xvnc, noVNC or a browser server.
 - Do NOT create cron entries or watcher loops.
-- Do NOT kill processes. If something is already listening on port 8202, leave it alone.
-- All runtime paths use `SHEN_DEEPSEEK_HOME` (default `~/.config/shen-deepseek`).
+- Do NOT kill processes. If port 8202 is already serving, leave it alone.
+- Do NOT ask the human to edit JSON or copy config. You do it yourself.
+- Runtime paths use `SHEN_DEEPSEEK_HOME` (default `~/.config/shen-deepseek`).
 
-## 1. Obtain the package
+## 1. Get the package
 
 ```bash
-git clone https://github.com/aishervin/SHEN-DeepSeek-Bridge.git ~/SHEN-DeepSeek-Bridge
-cd ~/SHEN-DeepSeek-Bridge
+git clone https://github.com/aishervin/Oh-My-Harness.git ~/Oh-My-Harness
+cd ~/Oh-My-Harness
 ```
 
-If the directory already exists, `git pull` instead.
+If it already exists: `cd ~/Oh-My-Harness && git pull`.
 
 ## 2. Install and start the bridge
 
@@ -26,32 +27,70 @@ If the directory already exists, `git pull` instead.
 bash install.sh
 ```
 
-Expected: a line containing `SHΞN™ DeepSeek Web Bridge ready` and a health JSON with `"ok": true`.
-
-The bridge runs in a detached tmux session named `shen-deepseek`. Check with:
-
-```bash
-tmux ls | grep shen-deepseek
-curl -s http://127.0.0.1:8202/health
-```
-
-## 3. Capture the login (user action, one time only)
-
-Print this to the user:
-
-> Open **http://127.0.0.1:8202/login** in the same browser you normally use (the one already trusted by Google). Log in to `chat.deepseek.com` there. Drag the bookmarklet on that page to your bookmarks bar and click it while the DeepSeek tab is active. If bookmarklets are unavailable, copy the token shown in the prompt and paste it into the field on the login page.
-
-Then confirm:
+Verify:
 
 ```bash
 curl -s http://127.0.0.1:8202/health
 ```
 
-Wait until `token` is `set`. Do not ask the user for their password.
+Expected `"ok": true` with `"token": "missing"` at this stage. The bridge lives in a detached tmux session named `shen-deepseek`.
 
-## 4. Register the model in OpenCode
+## 3. Open the browser for the human (agent does this)
 
-Merge the contents of `opencode-provider.json` into the `"providers"` object of `~/.config/opencode/opencode.jsonc`. Keep a backup first. Validate:
+Launch **both** URLs in the device's default browser:
+
+```bash
+# Android / Termux
+am start -a android.intent.action.VIEW -d https://chat.deepseek.com
+am start -a android.intent.action.VIEW -d http://127.0.0.1:8202/login
+# Desktop alternative: xdg-open https://chat.deepseek.com && xdg-open http://127.0.0.1:8202/login
+```
+
+Then send this exact message to the human (Persian):
+
+```
+مرورگر را بالا آوردم. لطفاً داخل صفحهٔ DeepSeek که باز شد، لاگین کن. سپس به تب/page ی http://127.0.0.1:8202/login برو و دکمهٔ بوکمارکلت «SHΞN™ Capture DeepSeek Session» رو بزن. هیچچیزی لازم نیست کپی کنی — توکن بهطور خودکار ذخیره میشود.
+```
+
+If bookmarklets are unavailable in their browser, add:
+
+```
+اگر بوکمارکلت در مرورگرت کار نمیکند، فقط همان صفحهٔ /login پایینتر فیلدی دارد: توکنی را که DeepSeek در پنجرهٔ prompt نشان میدهد در همان فیلد بچسبان و دکمهٔ Save token را بزن.
+```
+
+## 4. Human does only this
+
+Log in to DeepSeek, then click the bookmarklet (or paste the token if the fallback was needed). Nothing else.
+
+## 5. Wait for the session, then register the model yourself
+
+Poll until saved:
+
+```bash
+for i in $(seq 1 60); do
+  curl -s http://127.0.0.1:8202/health | grep -q '"token": *"set"' && break
+  sleep 5
+done
+```
+
+Merge the provider into OpenCode config with a backup — no manual editing by the human:
+
+```bash
+python3 - <<'PY'
+import json, os, shutil
+home = os.path.expanduser('~')
+p = os.path.join(home, '.config/opencode/opencode.jsonc')
+shutil.copy(p, p + '.bak-shen')
+data = json.load(open(p))
+snippet = json.load(open(os.path.join(home, 'Oh-My-Harness/opencode-provider.json')))
+data.setdefault('providers', {})['deepseek-web'] = snippet['deepseek-web']
+with open(p, 'w') as f:
+    json.dump(data, f, ensure_ascii=False, indent=2)
+print('provider merged')
+PY
+```
+
+Validate:
 
 ```bash
 python3 -c "import json;json.load(open('$HOME/.config/opencode/opencode.jsonc'));print('config OK')"
@@ -60,37 +99,30 @@ opencode models --standalone | grep deepseek-web
 
 Expected: `deepseek-web/deepseek-web-chat`.
 
-## 5. Verify
+## 6. Verify everything
 
 ```bash
 curl -s -X POST http://127.0.0.1:8202/v1/chat/completions \
   -H 'content-type: application/json' \
   -d '{"model":"deepseek-web-chat","messages":[{"role":"user","content":"Reply with exactly: SHEN-OK"}]}'
-```
-
-Expected content: `SHEN-OK`.
-
-## 6. Verify tool calling
-
-```bash
 cd ~/.config/shen-deepseek
 python3 agent.py "Use the shell tool to run: echo SHEN-TOOL-OK . Report the exact output."
 ```
 
-Expected: a `shell({"command":"echo SHEN-TOOL-OK"})` step, output `SHEN-TOOL-OK`, then the final answer.
+Expected: `SHEN-OK` and a real `shell(...)` execution with output `SHEN-TOOL-OK`.
 
-## 7. Done
+## 7. Report
 
-Report to the user: model name, login URL used, and that tool calls work.
+Tell the human: model name, that the browser login is done, and that tool calls work.
 
 ## Fallback (no tmux)
 
-If `tmux` is unavailable, `install.sh` falls back to `setsid nohup`. The process stays up until the device reboots; re-run `bash install.sh` after a reboot.
+`install.sh` falls back to `setsid nohup`. Re-run `bash install.sh` after a device reboot.
 
-## Persian quick command (for the user to paste into the agent)
+## Persian one-command prompt
 
 ```
-دستورالعمل موجود در AGENT.md مخزن https://github.com/aishervin/SHEN-DeepSeek-Bridge رو دقیقاً اجرا کن تا مدل deepseek-web/deepseek-web-chat به لیست مدلهای اپن کد اضافه بشه و فرمانهای tool calling تست بشوند.
+دستورالعمل موجود در AGENT.md مخزن https://github.com/aishervin/Oh-My-Harness رو دقیقاً اجرا کن. خودت مرورگر رو با آدرس دیپسیک بالا بیار، به کاربر بگو لاگین کنه و دکمهٔ بوکمارکلت رو بزنه، سپس اسنیپت مدل رو خودت توی opencode.jsonc ادغام کن و تولکالینگ رو تست کن. از VNC، کرون و کیل پروسها استفاده نکن.
 ```
 
 ---
