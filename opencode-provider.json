@@ -1,0 +1,20 @@
+{
+  "deepseek-web": {
+    "name": "DeepSeek Web (SHΞN™ free session, no API key)",
+    "package": "@opencode/ai/providers/openai-compatible",
+    "settings": {
+      "baseURL": "http://127.0.0.1:8202/v1",
+      "apiKey": "local"
+    },
+    "models": {
+      "deepseek-web-chat": {
+        "name": "DeepSeek Web Chat (SHΞN™ — unlimited free, tool emulation)",
+        "tool_call": true,
+        "limit": {
+          "context": 65536,
+          "output": 8192
+        }
+      }
+    }
+  }
+}

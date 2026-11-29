@@ -1,0 +1,7 @@
+# ☬Exclusive SHΞN™ made — SHΞЯVIN™ | SHΞN™
+__pycache__/
+*.so
+*.pyc
+session.json
+bridge.log
+.DS_Store
